@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aventura do Código: if / else</title>
+<style>
+:root{--bg:#f3e7c9;--fg:#1d2b2a;--card:#fffaf0;--line:#c9b98f;--ac:#d9482b;--ok:#2f7d4f;--code:#16302f;--codefg:#e8f5e0;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f2a2e;--fg:#f0e6cc;--card:#183b3f;--line:#2f5b5e;--ac:#ff7a59;--ok:#6fd49a;--code:#091a1c;--codefg:#d6f5d0}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:Georgia,"Times New Roman",serif;line-height:1.5;padding:16px}
+main{max-width:720px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{margin:0 0 14px;opacity:.85}
+.card{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.track{display:flex;gap:6px;overflow-x:auto}
+.cell{flex:1;min-width:56px;text-align:center;border:2px dashed var(--line);border-radius:8px;padding:8px 2px;font-size:.8rem}
+.cell.done{border-style:solid;border-color:var(--ok)}
+.cell .e{font-size:1.6rem;display:block;min-height:2rem}
+textarea{width:100%;min-height:140px;background:var(--code);color:var(--codefg);border:0;border-radius:8px;padding:10px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+button{font:inherit;cursor:pointer;border:2px solid var(--fg);background:var(--card);color:var(--fg);border-radius:8px;padding:6px 14px}
+button.main{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:bold}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--code);color:var(--codefg);padding:1px 5px;border-radius:4px;font-size:.85em}
+.msg{margin-top:10px;min-height:1.5em}
+.msg.ok{color:var(--ok);font-weight:bold}.msg.err{color:var(--ac)}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:4px 0}
+.stat b{display:inline-block;min-width:1.5em;text-align:center}
+.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Aventura do Código</h1>
+<p class="sub">Escreva <code>if</code> e <code>else</code> para o herói avançar. Cada fase vencida dá pontos para melhorar o personagem.</p>
+
+<div class="card"><div class="track" id="track"></div></div>
+
+<div class="card" id="fase"></div>
+
+<div class="card">
+  <strong>Seu herói</strong> — pontos para distribuir: <b id="pts">0</b>
+  <div id="attrs"></div>
+</div>
+</main>
+
+<script>
+// Ações que o aluno pode chamar no código
+const ACOES = ["avancar","pular","correr","andar","descansar","abrirPorta","arrombar","procurarChave","usarPocao","atacar","vencer"];
+
+// Fases: cada uma tem variáveis, testes e a recompensa
+const FASES = [
+  { nome:"O buraco", emoji:"🕳️", premio:2,
+    texto:"Há um buraco no caminho? Se <code>buraco</code> for verdadeiro, chame <code>pular()</code>. Senão, chame <code>avancar()</code>.",
+    dica:"if (buraco) {\n  pular();\n} else {\n  avancar();\n}",
+    exige:["if","else"],
+    testes:[{v:{buraco:true},esp:["pular"]},{v:{buraco:false},esp:["avancar"]}] },
+  { nome:"A energia", emoji:"⚡", premio:3,
+    texto:"Use <code>if / else if / else</code> com a variável <code>energia</code>. Mais de 50: <code>correr()</code>. Mais de 20: <code>andar()</code>. Caso contrário: <code>descansar()</code>.",
+    dica:"if (energia > 50) {\n  correr();\n} else if (energia > 20) {\n  andar();\n} else {\n  descansar();\n}",
+    exige:["if","else"],
+    testes:[{v:{energia:80},esp:["correr"]},{v:{energia:50},esp:["andar"]},{v:{energia:30},esp:["andar"]},{v:{energia:10},esp:["descansar"]}] },
+  { nome:"A porta", emoji:"🚪", premio:4,
+    texto:"Variáveis: <code>temChave</code> e <code>forte</code>. Com chave: <code>abrirPorta()</code>. Sem chave, mas forte: <code>arrombar()</code>. Nenhum dos dois: <code>procurarChave()</code>.",
+    dica:"if (temChave) {\n  abrirPorta();\n} else if (forte) {\n  arrombar();\n} else {\n  procurarChave();\n}",
+    exige:["if","else"],
+    testes:[{v:{temChave:true,forte:false},esp:["abrirPorta"]},{v:{temChave:false,forte:true},esp:["arrombar"]},{v:{temChave:false,forte:false},esp:["procurarChave"]}] },
+  { nome:"O monstro", emoji:"👹", premio:5,
+    texto:"Variáveis: <code>vidaMonstro</code> e <code>pocao</code>. Se <code>vidaMonstro &lt;= 0</code>: <code>vencer()</code>. Se ainda tem vida <b>e</b> tem poção (<code>&amp;&amp;</code>): <code>usarPocao()</code>. Senão: <code>atacar()</code>.",
+    dica:"if (vidaMonstro <= 0) {\n  vencer();\n} else if (vidaMonstro > 0 && pocao) {\n  usarPocao();\n} else {\n  atacar();\n}",
+    exige:["if","else","&&"],
+    testes:[{v:{vidaMonstro:0,pocao:false},esp:["vencer"]},{v:{vidaMonstro:50,pocao:true},esp:["usarPocao"]},{v:{vidaMonstro:50,pocao:false},esp:["atacar"]}] }
+];
+
+let fase = 0, pontos = 0, tentativas = 0;
+const attrs = { "Força":1, "Agilidade":1, "Sabedoria":1 };
+const $ = id => document.getElementById(id);
+
+function rodar(codigo, vars){
+  const log = [];
+  const fns = {}; ACOES.forEach(a => fns[a] = () => log.push(a));
+  const nomes = [...Object.keys(vars), ...ACOES];
+  const vals = [...Object.values(vars), ...ACOES.map(a => fns[a])];
+  new Function(...nomes, codigo)(...vals);
+  return log;
+}
+
+function verificar(){
+  const f = FASES[fase], cod = $("cod").value, m = $("msg");
+  tentativas++;
+  for (const palavra of f.exige){
+    if (!cod.includes(palavra)){ return erro("Seu código precisa usar “" + palavra + "”."); }
+  }
+  if (/\b(while|for)\b/.test(cod)) return erro("Nesta aventura não use while nem for.");
+  try{
+    for (const t of f.testes){
+      const log = rodar(cod, t.v);
+      if (log.join() !== t.esp.join()){
+        const desc = Object.entries(t.v).map(([k,v]) => k + " = " + v).join(", ");
+        return erro("Quando " + desc + ", esperado: " + t.esp[0] + "(). Seu código fez: " + (log[0] ? log.join("(), ") + "()" : "nada") + ".");
+      }
+    }
+  }catch(e){ return erro("Erro no código: " + e.message); }
+  const bonus = tentativas === 1 ? 1 : 0;
+  pontos += f.premio + bonus;
+  m.className = "msg ok";
+  m.textContent = "Correto! +" + (f.premio + bonus) + " pontos" + (bonus ? " (bônus de primeira tentativa)" : "") + ". O herói avança!";
+  fase++; tentativas = 0;
+  pista(); desenharAttrs();
+  $("prox").hidden = false; $("ver").disabled = true; $("cod").readOnly = true;
+  if (fase >= FASES.length) $("prox").textContent = "Ver resultado";
+}
+function erro(t){ const m = $("msg"); m.className = "msg err"; m.textContent = t; }
+
+function proxima(){ desenhar(); }
+
+function pista(){
+  $("track").innerHTML = ["🏕️", ...FASES.map(f => f.emoji)].map((e,i) =>
+    '<div class="cell ' + (i >= 1 && i <= fase ? "done" : "") + '"><span class="e">' + (i === fase ? "🧙" : e) + '</span>' + (i ? FASES[i-1].nome : "Início") + '</div>').join("");
+}
+function desenhar(){
+  pista();
+  const box = $("fase");
+  if (fase >= FASES.length){
+    const total = Object.values(attrs).reduce((a,b) => a + b, 0);
+    box.innerHTML = "<h2>Você venceu a aventura! 🏆</h2><p>Todas as fases concluídas. Gaste seus pontos no herói abaixo. Poder total atual: <b>" + total + "</b>.</p><button class=\"main\" onclick=\"reiniciar()\">Jogar de novo</button>";
+  } else {
+    const f = FASES[fase];
+    box.innerHTML = "<h2>Fase " + (fase+1) + ": " + f.nome + "</h2><p>" + f.texto + "</p>" +
+      '<textarea id="cod" spellcheck="false" aria-label="Seu código" placeholder="// escreva seu código aqui"></textarea>' +
+      '<div class="btns"><button class="main" id="ver" onclick="verificar()">Rodar código</button>' +
+      '<button onclick="dica()">Dica</button><button id="prox" hidden onclick="proxima()">Próxima fase</button></div><div class="msg" id="msg" role="status"></div>';
+  }
+  desenharAttrs();
+}
+function dica(){ $("cod").value = FASES[fase].dica; erro("Dica colocada. Leia, entenda e rode. Sem bônus desta vez."); tentativas = 9; }
+
+function desenharAttrs(){
+  $("pts").textContent = pontos;
+  $("attrs").innerHTML = Object.keys(attrs).map(n =>
+    '<div class="row stat"><span>' + n + ': <b>' + attrs[n] + '</b></span><button ' + (pontos < 1 ? "disabled" : "") + ' onclick="gastar(\'' + n + '\')" aria-label="Aumentar ' + n + '">+1</button></div>').join("");
+}
+function gastar(n){ if (pontos > 0){ pontos--; attrs[n]++; desenharAttrs(); } }
+function reiniciar(){ fase = 0; pontos = 0; tentativas = 0; for (const k in attrs) attrs[k] = 1; desenhar(); }
+desenhar();
+</script>
+</body>
+</html>
